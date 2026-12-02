@@ -820,9 +820,6 @@ def select_courses(courses: list[Course], args) -> list[Course]:
             print(f"--term の指定が読み取れません: {args.term}（例: Q3）")
             sys.exit(1)
         term = int(m.group())
-    elif args.choose:
-        # 番号で選ぶときは、今年度の科目をすべて一覧に出す（学期の切り替わりで迷わないように）
-        term = None
     else:
         term = term_guess
 
@@ -839,10 +836,15 @@ def select_courses(courses: list[Course], args) -> list[Course]:
 
     selected = pick(term)
     if not selected and term is not None and not args.term:
-        # 日付から推測した学期の科目がないとき（例: 12月なのに Q4 の科目がない）は、今年度の全科目にする
-        print(f"{year}年度 Q{term} の科目が見つからなかったので、{year}年度のすべての科目を対象にします。")
-        term = None
-        selected = pick(None)
+        # 日付から推測した学期の科目がないとき（例: 12月なのに Q4 の科目がまだない）は、
+        # 科目が見つかるまで 1 つ前の学期にさかのぼる（Q4 → Q3 → …）
+        guessed = term
+        for t in range(guessed - 1, 0, -1):
+            selected = pick(t)
+            if selected:
+                print(f"{year}年度 Q{guessed} の科目が見つからなかったので、Q{t} の科目を対象にします。")
+                term = t
+                break
     print(f"対象: {year}年度 " + (f"Q{term}" if term else "全クォーター") + " の科目")
     return selected
 
